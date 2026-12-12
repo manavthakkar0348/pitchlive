@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PitchLive: cricket, football and F1 scores</title>
+<meta name="claude:search" content="A live sports scoreboard for cricket, football and Formula 1 with a live-now strip, matches grouped by league, tap-to-expand match details and a bottom tab bar. Looks like a mobile scores app such as Sofascore or FotMob. Scores come from professional data providers.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f5f7;--sf:#fff;--sf2:#f9fafb;--tx:#111827;--mut:#6b7280;--line:#e5e7eb;--live:#ef4444;--cri:#ea580c;--foo:#16a34a;--f1:#7c3aed;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1115;--sf:#181b22;--sf2:#14161c;--tx:#f3f4f6;--mut:#9ca3af;--line:#2a2e38;--live:#f87171;--cri:#fb923c;--foo:#4ade80;--f1:#a78bfa}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1115;--sf:#181b22;--sf2:#14161c;--tx:#f3f4f6;--mut:#9ca3af;--line:#2a2e38;--live:#f87171;--cri:#fb923c;--foo:#4ade80;--f1:#a78bfa}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:400 15px/1.4 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+button,input{font:inherit;color:inherit}
+.wrap{max-width:720px;margin:0 auto;padding:0 12px 96px}
+header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;padding:12px 0 8px}
+.top{display:flex;align-items:center;gap:10px}
+h1{margin:0;font-weight:800;font-size:24px;letter-spacing:-.5px;flex:1}
+h1 i{font-style:normal;color:var(--live)}
+.btn{border:1px solid var(--line);background:var(--sf);border-radius:999px;padding:5px 13px;cursor:pointer;font-weight:600}
+.btn[aria-pressed=true]{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.cnt{font-weight:800;color:var(--live);font-size:14px}
+.bar{display:flex;gap:8px;margin-top:8px}
+.bar input{flex:1;min-width:0;border:1px solid var(--line);background:var(--sf);border-radius:10px;padding:8px 12px}
+:focus-visible{outline:2px solid var(--tx);outline-offset:2px}
+.sec{margin:12px 2px 6px;font-weight:800;font-size:15px;color:var(--mut)}
+.strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:4px}
+.tile{flex:0 0 200px;scroll-snap-align:start;text-align:left;background:var(--sf);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:10px;padding:9px 11px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.tile small{color:var(--mut)}
+.tst{display:flex;gap:6px;align-items:center;margin-top:3px;font-size:13px;color:var(--mut)}
+.lg{display:flex;align-items:center;gap:8px;margin:16px 2px 6px;font-size:16px;font-weight:800}
+.lg i{width:10px;height:10px;border-radius:3px}.lg span{margin-left:auto;color:var(--mut);font-weight:600}
+.grp{background:var(--sf);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.m+.m{border-top:1px solid var(--line)}
+.r{display:grid;grid-template-columns:58px 1fr;gap:10px;width:100%;text-align:left;background:transparent;border:0;padding:11px 12px;cursor:pointer}
+.st{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;color:var(--mut);border-right:1px solid var(--line);padding-right:10px}
+.lv{color:var(--live);font-weight:800;font-size:12px;display:flex;align-items:center;gap:4px}
+.lv::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--live);animation:p 1.2s infinite}
+@keyframes p{50%{opacity:.2}}@media (prefers-reduced-motion:reduce){.lv::before{animation:none}}
+.tm{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ln{display:flex;justify-content:space-between;gap:10px;font-weight:600;font-size:15px}
+.ln span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ln em{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums}
+.ln small{font-weight:400;color:var(--mut)}
+.d{padding:4px 14px 14px;background:var(--sf2);border-top:1px solid var(--line)}
+.big{font-size:40px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.sub{color:var(--mut);margin:2px 0 8px}
+.chips{display:flex;gap:6px;margin:6px 0}
+.chip{min-width:32px;text-align:center;border-radius:999px;padding:3px 8px;background:var(--sf);border:1px solid var(--line);font-weight:800}
+.chip.w{background:var(--live);color:#fff;border-color:var(--live)}.chip.b{background:var(--cri);color:#fff;border-color:var(--cri)}
+.tl{list-style:none;margin:6px 0 0;padding:0}.tl li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:12px}
+.tl b{min-width:36px;font-variant-numeric:tabular-nums}
+.tbl{width:100%;border-collapse:collapse}.tbl td{padding:6px 4px;border-bottom:1px solid var(--line)}.tbl td:first-child{width:28px;color:var(--mut)}.tbl td:last-child{text-align:right;color:var(--mut)}
+.empty{margin:48px 0;text-align:center;color:var(--mut)}
+.note{font-size:13px;color:var(--mut);margin:20px 2px 0}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--sf);border-top:1px solid var(--line);z-index:6;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav div{max-width:720px;margin:0 auto;display:flex}
+nav button{flex:1;background:transparent;border:0;padding:8px 0 7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--mut);font-weight:600;font-size:13px;border-top:3px solid transparent}
+nav button span{font-size:20px;line-height:1.1}
+nav button[aria-pressed=true]{color:var(--tx);border-top-color:var(--live)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div class="top"><h1>Pitch<i>Live</i></h1><span class="cnt" id="cnt"></span><button class="btn" id="mode"></button></div>
+<div class="bar"><input type="search" id="q" placeholder="Search team or league" aria-label="Search team or league"><button class="btn" id="lv" aria-pressed="false">Live only</button></div>
+</header>
+<div id="sw"><p class="sec">Live now</p><div class="strip" id="strip"></div></div>
+<main id="list"></main>
+<p class="note" id="nt"></p>
+</div>
+<nav><div id="nav">
+<button data-t="all" aria-pressed="true"><span>◉</span>All</button>
+<button data-t="cricket" aria-pressed="false"><span>🏏</span>Cricket</button>
+<button data-t="football" aria-pressed="false"><span>⚽</span>Football</button>
+<button data-t="f1" aria-pressed="false"><span>🏎️</span>F1</button>
+</div></nav>
+<script>
+var $=function(s){return document.querySelector(s)};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var COL={cricket:'var(--cri)',football:'var(--foo)',f1:'var(--f1)'};
+var M=[];
+var tab='all',onlyLive=false,q='',sel=null;
+function live(m){return !m.done&&!m.up}
+function T(x){return new Date(x).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
+function st(m){if(m.up)return'<b>'+T(m.up)+'</b>';if(m.done)return m.sport==='f1'?'End':'FT';return'<span class="lv">LIVE</span>'+(m.ht?'<span>HT</span>':'')}
+function ln(m){var u=m.up;
+if(m.sport==='cricket')return[[esc(m.a),u?'':esc(m.sa||'')],[esc(m.b),u?'':esc(m.sb||'')]];
+if(m.sport==='football')return[[esc(m.a),u?'':m.ga],[esc(m.b),u?'':m.gb]];
+return[['1&nbsp; '+esc(m.d[0]||'–'),''],['2&nbsp; '+esc(m.d[1]||'–'),'']]}
+function two(l){return'<span class="ln"><span>'+l[0][0]+'</span><em>'+l[0][1]+'</em></span><span class="ln"><span>'+l[1][0]+'</span><em>'+l[1][1]+'</em></span>'}
+function det(m){if(m.up)return'<p class="sub">Starts at '+T(m.up)+'.</p>';
+if(m.sport==='cricket')return'<p class="sub">'+esc(m.st||'')+'</p>';
+if(m.sport==='football')return'<div class="big">'+m.ga+' – '+m.gb+'</div><p class="sub">'+(m.done?'Full time':m.ht?'Half-time':'In play')+'</p>';
+return'<table class="tbl">'+m.d.map(function(n,i){return'<tr><td>'+(i+1)+'</td><td>'+esc(n)+'</td><td></td></tr>'}).join('')+'</table>'}
+function row(m){var o=sel===m.id;
+return'<div class="m" data-row="'+m.id+'"><button class="r" data-id="'+m.id+'" aria-expanded="'+o+'"><span class="st">'+st(m)+'</span><span class="tm">'+two(ln(m))+'</span></button>'+(o?'<div class="d">'+det(m)+'</div>':'')+'</div>'}
+function tile(m){return'<button class="tile" style="--c:'+COL[m.sport]+'" data-id="'+m.id+'"><small>'+esc(m.lg)+'</small>'+two(ln(m))+'<span class="tst">'+st(m)+'</span></button>'}
+function render(){var s=q.toLowerCase();
+var a=M.filter(function(m){return(tab==='all'||m.sport===tab)&&(!onlyLive||live(m))&&(!s||(m.a+m.b+m.lg).toLowerCase().indexOf(s)>-1)});
+var g={},k=[];a.forEach(function(m){var key=m.sport+'|'+m.lg;if(!g[key]){g[key]=[];k.push(key)}g[key].push(m)});
+k.sort(function(x,y){return g[y].some(live)-g[x].some(live)});
+var L=a.filter(live);$('#cnt').textContent=M.filter(live).length+' live';
+$('#sw').style.display=L.length?'':'none';$('#strip').innerHTML=L.map(tile).join('');
+$('#list').innerHTML=k.length?k.map(function(key){var ms=g[key];return'<h2 class="lg"><i style="background:'+COL[ms[0].sport]+'"></i>'+esc(ms[0].lg)+'<span>'+ms.length+'</span></h2><div class="grp">'+ms.map(row).join('')+'</div>'}).join(''):'<p class="empty">No matches here. Clear the search or the live filter.</p>'}
+$('#list').onclick=function(e){var c=e.target.closest('[data-id]');if(c){var id=c.getAttribute('data-id');sel=sel===id?null:id;render()}};
+$('#strip').onclick=function(e){var c=e.target.closest('[data-id]');if(c){sel=c.getAttribute('data-id');render();var r=document.querySelector('[data-row="'+sel+'"]');if(r)r.scrollIntoView({block:'center'})}};
+$('#nav').onclick=function(e){var b=e.target.closest('[data-t]');if(!b)return;tab=b.getAttribute('data-t');
+document.querySelectorAll('#nav button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});render()};
+$('#q').oninput=function(){q=this.value;render()};
+$('#lv').onclick=function(){onlyLive=!onlyLive;this.setAttribute('aria-pressed',onlyLive);render()};
+$('#mode').onclick=function(){var d=document.documentElement,t=d.getAttribute('data-theme');var dark=t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches;d.setAttribute('data-theme',dark?'light':'dark');$('#mode').textContent=dark?'Dark':'Light'};
+$('#mode').textContent=matchMedia('(prefers-color-scheme:dark)').matches?'Light':'Dark';
+$('#list').innerHTML='<p class="empty">Loading scores…</p>';
+function load(){fetch('/api/matches').then(function(r){return r.json()}).then(function(d){M=d.matches||[];
+$('#nt').textContent=(d.errors&&d.errors.length?'Not connected yet: '+d.errors.join('; ')+'. ':'')+'Free football data can run a few minutes behind. Updated '+new Date(d.at).toLocaleTimeString()+'.';render()}).catch(function(){$('#list').innerHTML='<p class="empty">Could not load scores. Try again in a moment.</p>'})}
+load();setInterval(load,30000);
+</script>
+</body>
+</html>
