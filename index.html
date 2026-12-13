@@ -61,13 +61,27 @@ nav div{max-width:720px;margin:0 auto;display:flex}
 nav button{flex:1;background:transparent;border:0;padding:8px 0 7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--mut);font-weight:600;font-size:13px;border-top:3px solid transparent}
 nav button span{font-size:20px;line-height:1.1}
 nav button[aria-pressed=true]{color:var(--tx);border-top-color:var(--live)}
+#pg{position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);display:none}
+.pgw{max-width:720px;margin:0 auto;padding:12px 12px 32px}
+.pgh{display:flex;align-items:center;gap:10px}
+.pgt{margin:12px 0 4px;font-size:22px;letter-spacing:-.3px}
+.big2{font-size:20px;font-weight:800}
+.ib{display:flex;justify-content:space-between;gap:10px;margin-top:16px;padding:9px 12px;background:var(--tx);color:var(--bg);border-radius:8px 8px 0 0;font-weight:600}
+.sx{overflow-x:auto;background:var(--sf);border:1px solid var(--line);border-top:0}
+.sx+.sx{margin-top:8px;border-top:1px solid var(--line)}
+.dis{display:block;color:var(--mut);font-size:12px}
+.tbl.st2 th,.tbl.st2 td{text-align:right;padding:7px 8px;white-space:nowrap}
+.tbl.st2 th:first-child,.tbl.st2 td:first-child{text-align:left;white-space:normal;min-width:140px;width:auto;color:var(--tx)}
+.tbl.st2 td:last-child{color:var(--tx)}
+.tbl.st2 th{color:var(--mut);font-weight:600;font-size:12px}
+.seg{display:flex;gap:6px;margin-top:8px;overflow-x:auto}.seg .btn{white-space:nowrap}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
 <div class="top"><h1>Pitch<i>Live</i></h1><span class="cnt" id="cnt"></span><button class="btn" id="mode"></button></div>
-<div class="bar"><input type="search" id="q" placeholder="Search team or league" aria-label="Search team or league"><button class="btn" id="lv" aria-pressed="false">Live only</button></div>
+<div class="bar"><input type="search" id="q" placeholder="Search team or league" aria-label="Search team or league"></div><div class="seg" id="seg"><button class="btn" data-f="all" aria-pressed="true">All</button><button class="btn" data-f="live" aria-pressed="false">Live</button><button class="btn" data-f="up" aria-pressed="false">Upcoming</button><button class="btn" data-f="done" aria-pressed="false">Results</button></div>
 </header>
 <div id="sw"><p class="sec">Live now</p><div class="strip" id="strip"></div></div>
 <main id="list"></main>
@@ -79,45 +93,73 @@ nav button[aria-pressed=true]{color:var(--tx);border-top-color:var(--live)}
 <button data-t="football" aria-pressed="false"><span>⚽</span>Football</button>
 <button data-t="f1" aria-pressed="false"><span>🏎️</span>F1</button>
 </div></nav>
+<div id="pg"></div>
 <script>
 var $=function(s){return document.querySelector(s)};
 var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
 var COL={cricket:'var(--cri)',football:'var(--foo)',f1:'var(--f1)'};
 var M=[];
-var tab='all',onlyLive=false,q='',sel=null;
+var tab='all',stf='all',q='',sel=null;
 function live(m){return !m.done&&!m.up}
 function T(x){return new Date(x).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
-function st(m){if(m.up)return'<b>'+T(m.up)+'</b>';if(m.done)return m.sport==='f1'?'End':'FT';return'<span class="lv">LIVE</span>'+(m.ht?'<span>HT</span>':'')}
+function DL(x){var d=new Date(x),n=new Date(),k=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5);return k===0?'Today':k===1?'Tomorrow':k===-1?'Yesterday':d.toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})}
+function D(x){return new Date(x).toLocaleDateString([],{day:'numeric',month:'short'})}
+function DT(x){return DL(x)+', '+T(x)}
+function st(m){if(m.up)return'<b>'+T(m.up)+'</b>'+(DL(m.up)==='Today'?'':'<small>'+D(m.up)+'</small>');
+if(m.done)return'<span>'+(m.sport==='cricket'?'Ended':m.sport==='f1'?'Result':'FT')+'</span>'+(m.t?'<small>'+D(m.t)+'</small>':'');
+return'<span class="lv">LIVE</span>'+(m.ht?'<span>HT</span>':'')}
 function ln(m){var u=m.up;
 if(m.sport==='cricket')return[[esc(m.a),u?'':esc(m.sa||'')],[esc(m.b),u?'':esc(m.sb||'')]];
 if(m.sport==='football')return[[esc(m.a),u?'':m.ga],[esc(m.b),u?'':m.gb]];
+if(u){var p=m.lg.split(' · ');return[[esc(p[0]),''],[esc(p[1]||'Formula 1'),'']]}
 return[['1&nbsp; '+esc(m.d[0]||'–'),''],['2&nbsp; '+esc(m.d[1]||'–'),'']]}
 function two(l){return'<span class="ln"><span>'+l[0][0]+'</span><em>'+l[0][1]+'</em></span><span class="ln"><span>'+l[1][0]+'</span><em>'+l[1][1]+'</em></span>'}
-function det(m){if(m.up)return'<p class="sub">Starts at '+T(m.up)+'.</p>';
-if(m.sport==='cricket')return'<p class="sub">'+esc(m.st||'')+'</p>';
-if(m.sport==='football')return'<div class="big">'+m.ga+' – '+m.gb+'</div><p class="sub">'+(m.done?'Full time':m.ht?'Half-time':'In play')+'</p>';
-return'<table class="tbl">'+m.d.map(function(n,i){return'<tr><td>'+(i+1)+'</td><td>'+esc(n)+'</td><td></td></tr>'}).join('')+'</table>'}
+function det(m){if(m.up)return'<p class="sub">Starts '+DT(m.up)+'.</p>';
+if(m.sport==='cricket')return'<p class="sub">'+esc(m.st||'')+'</p>'+(m.sc||[]).map(function(x){return'<div class="ln"><span>'+esc(x)+'</span></div>'}).join('');
+if(m.sport==='football')return'<div class="big">'+m.ga+' – '+m.gb+'</div><p class="sub">'+(m.done?'Full time':m.ht?'Half-time':'In play')+(m.h1!=null?' · Half-time '+m.h1+' – '+m.h2:'')+(m.md?' · Matchday '+m.md:'')+'</p><p class="sub">Goal scorers and line-ups need a paid football plan.</p>';
+if(m.res)return'<table class="tbl st2"><tr><th>Driver</th><th>Time</th><th>Pts</th></tr>'+m.res.map(function(x){return'<tr><td>'+x.p+'. '+esc(x.n)+'<span class="dis">'+esc(x.c)+'</span></td><td>'+esc(x.t)+'</td><td>'+x.pt+'</td></tr>'}).join('')+'</table>';
+return'<p class="sub">No result yet.</p>'}
 function row(m){var o=sel===m.id;
-return'<div class="m" data-row="'+m.id+'"><button class="r" data-id="'+m.id+'" aria-expanded="'+o+'"><span class="st">'+st(m)+'</span><span class="tm">'+two(ln(m))+'</span></button>'+(o?'<div class="d">'+det(m)+'</div>':'')+'</div>'}
+return'<div class="m" data-row="'+m.id+'"><button class="r" data-id="'+m.id+'" aria-expanded="'+o+'"><span class="st">'+st(m)+'</span><span class="tm">'+two(ln(m))+(m.sport==='cricket'&&m.st&&!m.up?'<small class="sub">'+esc(m.st)+'</small>':'')+(stf==='up'?'<small class="sub">'+esc(m.lg)+'</small>':'')+'</span></button>'+(o?'<div class="d">'+det(m)+'</div>':'')+'</div>'}
 function tile(m){return'<button class="tile" style="--c:'+COL[m.sport]+'" data-id="'+m.id+'"><small>'+esc(m.lg)+'</small>'+two(ln(m))+'<span class="tst">'+st(m)+'</span></button>'}
+var EMP={all:'No matches right now. Check back soon.',live:'No live matches right now. Try Upcoming or Results.',up:'No upcoming matches found.',done:'No recent results found.'};
 function render(){var s=q.toLowerCase();
-var a=M.filter(function(m){return(tab==='all'||m.sport===tab)&&(!onlyLive||live(m))&&(!s||(m.a+m.b+m.lg).toLowerCase().indexOf(s)>-1)});
-var g={},k=[];a.forEach(function(m){var key=m.sport+'|'+m.lg;if(!g[key]){g[key]=[];k.push(key)}g[key].push(m)});
-k.sort(function(x,y){return g[y].some(live)-g[x].some(live)});
+var a=M.filter(function(m){return(tab==='all'||m.sport===tab)&&(stf==='all'||(stf==='live'&&live(m))||(stf==='up'&&m.up)||(stf==='done'&&m.done))&&(!s||(m.a+m.b+m.lg).toLowerCase().indexOf(s)>-1)});
+var ts=function(m){return Date.parse(m.up||m.t||0)||0};
+if(stf==='up')a.sort(function(x,y){return ts(x)-ts(y)});else if(stf==='done')a.sort(function(x,y){return ts(y)-ts(x)});
+var g={},k=[];a.forEach(function(m){var key=stf==='up'?DL(m.up):m.sport+'|'+m.lg;if(!g[key]){g[key]=[];k.push(key)}g[key].push(m)});
+if(stf==='all'||stf==='live')k.sort(function(x,y){return g[y].some(live)-g[x].some(live)});
 var L=a.filter(live);$('#cnt').textContent=M.filter(live).length+' live';
 $('#sw').style.display=L.length?'':'none';$('#strip').innerHTML=L.map(tile).join('');
-$('#list').innerHTML=k.length?k.map(function(key){var ms=g[key];return'<h2 class="lg"><i style="background:'+COL[ms[0].sport]+'"></i>'+esc(ms[0].lg)+'<span>'+ms.length+'</span></h2><div class="grp">'+ms.map(row).join('')+'</div>'}).join(''):'<p class="empty">No matches here. Clear the search or the live filter.</p>'}
-$('#list').onclick=function(e){var c=e.target.closest('[data-id]');if(c){var id=c.getAttribute('data-id');sel=sel===id?null:id;render()}};
-$('#strip').onclick=function(e){var c=e.target.closest('[data-id]');if(c){sel=c.getAttribute('data-id');render();var r=document.querySelector('[data-row="'+sel+'"]');if(r)r.scrollIntoView({block:'center'})}};
+$('#list').innerHTML=k.length?k.map(function(key){var ms=g[key];return'<h2 class="lg">'+(stf==='up'?'':'<i style="background:'+COL[ms[0].sport]+'"></i>')+esc(stf==='up'?key:ms[0].lg)+'<span>'+ms.length+'</span></h2><div class="grp">'+ms.map(row).join('')+'</div>'}).join(''):'<p class="empty">'+EMP[stf]+'</p>'}
+var pgId=null,pgM=null,pgD=null,pgE='',pgT=null;
+function cur(){return M.filter(function(x){return x.id===pgId})[0]||pgM}
+function openPg(id){pgM=M.filter(function(x){return x.id===id})[0];pgId=id;pgD=null;pgE='';$('#pg').style.display='block';$('#pg').scrollTop=0;document.body.style.overflow='hidden';drawPg();loadSc();pgT=setInterval(loadSc,60000)}
+function closePg(){pgId=null;clearInterval(pgT);$('#pg').style.display='none';document.body.style.overflow=''}
+function loadSc(){var m=cur();if(!m||!m.cid)return;fetch('/api/scorecard?id='+encodeURIComponent(m.cid)).then(function(r){return r.json()}).then(function(d){if(d.error){pgE=d.error}else{pgD=d;pgE=''}drawPg()}).catch(function(){pgE='Could not load the scorecard.';drawPg()})}
+function inn(i){var b=i.batting.map(function(x){return'<tr><td>'+esc(x.n)+'<span class="dis">'+esc(x.out)+'</span></td><td><b>'+x.r+'</b></td><td>'+x.b+'</td><td>'+x.f+'</td><td>'+x.s+'</td><td>'+x.sr+'</td></tr>'}).join('');
+var o=i.bowling.map(function(x){return'<tr><td>'+esc(x.n)+'</td><td>'+x.o+'</td><td>'+x.m+'</td><td>'+x.r+'</td><td><b>'+x.w+'</b></td><td>'+x.e+'</td></tr>'}).join('');
+return'<div class="ib"><span>'+esc(i.title)+'</span><b>'+esc(i.total)+'</b></div><div class="sx"><table class="tbl st2"><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>'+b+'</table></div><div class="sx"><table class="tbl st2"><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Eco</th></tr>'+o+'</table></div>'}
+function drawPg(){var m=cur();if(!m)return;
+var h='<div class="pgw"><div class="pgh"><button class="btn" id="bk">‹ Back</button><span class="sub">'+esc(m.lg)+'</span></div><h2 class="pgt">'+esc(m.a)+' v '+esc(m.b)+'</h2>'+(m.sc||[]).map(function(x){return'<div class="ln big2"><span>'+esc(x)+'</span></div>'}).join('')+'<p class="sub">'+esc(m.st||'')+'</p>';
+if(pgD){h+=pgD.innings.length?pgD.innings.map(inn).join(''):'<p class="sub">No scorecard has been published for this match yet.</p>'}
+else h+='<p class="sub">'+esc(pgE||'Loading scorecard…')+'</p>';
+if(pgD&&pgE)h+='<p class="sub">'+esc(pgE)+'</p>';
+h+='<p class="note">Free cricket data updates every few minutes, so this can be behind a live broadcast.</p></div>';
+var t=$('#pg').scrollTop;$('#pg').innerHTML=h;$('#pg').scrollTop=t}
+$('#pg').onclick=function(e){if(e.target.id==='bk')closePg()};
+document.onkeydown=function(e){if(e.key==='Escape'&&pgId)closePg()};
+$('#list').onclick=function(e){var c=e.target.closest('[data-id]');if(c){var id=c.getAttribute('data-id');var mm=M.filter(function(x){return x.id===id})[0];if(mm&&mm.sport==='cricket'&&!mm.up){openPg(id);return}sel=sel===id?null:id;render()}};
+$('#strip').onclick=function(e){var c=e.target.closest('[data-id]');if(c){var mm=M.filter(function(x){return x.id===c.getAttribute('data-id')})[0];if(mm&&mm.sport==='cricket'&&!mm.up){openPg(mm.id);return}sel=c.getAttribute('data-id');render();var r=document.querySelector('[data-row="'+sel+'"]');if(r)r.scrollIntoView({block:'center'})}};
 $('#nav').onclick=function(e){var b=e.target.closest('[data-t]');if(!b)return;tab=b.getAttribute('data-t');
 document.querySelectorAll('#nav button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});render()};
 $('#q').oninput=function(){q=this.value;render()};
-$('#lv').onclick=function(){onlyLive=!onlyLive;this.setAttribute('aria-pressed',onlyLive);render()};
+$('#seg').onclick=function(e){var b=e.target.closest('[data-f]');if(!b)return;stf=b.getAttribute('data-f');document.querySelectorAll('#seg button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});render()};
 $('#mode').onclick=function(){var d=document.documentElement,t=d.getAttribute('data-theme');var dark=t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches;d.setAttribute('data-theme',dark?'light':'dark');$('#mode').textContent=dark?'Dark':'Light'};
 $('#mode').textContent=matchMedia('(prefers-color-scheme:dark)').matches?'Light':'Dark';
 $('#list').innerHTML='<p class="empty">Loading scores…</p>';
 function load(){fetch('/api/matches').then(function(r){return r.json()}).then(function(d){M=d.matches||[];
-$('#nt').textContent=(d.errors&&d.errors.length?'Not connected yet: '+d.errors.join('; ')+'. ':'')+'Free football data can run a few minutes behind. Updated '+new Date(d.at).toLocaleTimeString()+'.';render()}).catch(function(){$('#list').innerHTML='<p class="empty">Could not load scores. Try again in a moment.</p>'})}
+$('#nt').textContent=(d.errors&&d.errors.length?'Not connected yet: '+d.errors.join('; ')+'. ':'')+'Free football data can run a few minutes behind. Updated '+new Date(d.at).toLocaleTimeString()+'.';render();if(pgId)drawPg()}).catch(function(){$('#list').innerHTML='<p class="empty">Could not load scores. Try again in a moment.</p>'})}
 load();setInterval(load,30000);
 </script>
 </body>
